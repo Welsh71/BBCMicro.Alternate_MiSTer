@@ -17,7 +17,8 @@ Notes for Claude Code working in this repository. Read this before changing anyt
   (MiSTer-devel/BBCMicro_MiSTer) is a separate project and is left alone.
 - Hardware: DE10-Nano with SDRAM board, I/O board (secondary SD card, ADC used for tape input).
 - PC: Windows 10, **Quartus Prime 17.0.2 Lite**. MiSTer cores must be built with 17.0.x.
-  Working copy: `C:\fpga\BeebFpga_MiSTer_2026` (to be renamed `C:\fpga\BBCMicro.Alternate_MiSTer`). Test images (`.uef`, `.ssd`, `.dsd`) are in `C:\fpga`.
+  Working copy: `C:\fpga\BBCMicro.Alternate_MiSTer`; the update database repo is cloned at
+  `C:\fpga\BBCMicro.Alternate_DB`. Test images (`.uef`, `.ssd`, `.dsd`) are in `C:\fpga`.
 
 ## Branches and releases
 
