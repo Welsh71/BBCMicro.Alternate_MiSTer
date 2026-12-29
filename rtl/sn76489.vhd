@@ -34,11 +34,13 @@ begin
       tone := '0';
     elsif rising_edge(clk) then
       if clk_div16_en = '1' then
-        if count = freq then
+        -- As in the real chip, the counter counts down and is reloaded when it runs
+        -- out: the output changes every 'freq' ticks (0 counts as 1024) and a new pitch
+        -- takes over at the next change, never after a full count round.
+        count := count - 1;
+        if count = 0 then
           tone := not tone;
-          count := (others => '0');
-        else
-          count := count + 1;
+          count := freq;
         end if;
       end if;
     end if;
@@ -191,7 +193,7 @@ begin
         end case;
         if shift then
           -- for periodic noise, don't use bit 0 tap
-          noise_r := (noise_r(1) xor (reg(NOISE_CTL)(2) and noise_r(0))) & noise_r(noise_r'left downto 1);
+          noise_r := (noise_r(0) xor (reg(NOISE_CTL)(2) and noise_r(1))) & noise_r(noise_r'left downto 1);
         end if;
         count := count + 1;
         noise_f_ref_r := noise_f_ref;
@@ -199,7 +201,8 @@ begin
 
       -- writing to the NOISE_CTL register reloads the noise shift register
       if clk_en = '1' then
-        if ce_n = '0' and we_n = '0' and reg_a = NOISE_CTL then
+        if ce_n = '0' and we_n = '0' and
+           (d(0 to 3) = "1110" or (d(0) = '0' and reg_a = NOISE_CTL)) then
           noise_r := (noise_r'left => '1', others => '0');
         end if;
       end if;

@@ -52,7 +52,7 @@ always @(*) begin
 		 0: rddata = rtc_second;
 		 1: rddata = alarm_second;
 		 2: rddata = rtc_minute;
-		 3: rddata = alarm_second;
+		 3: rddata = alarm_minute;
 		 4: rddata = rtc_hour;
 		 5: rddata = alarm_hour;
 		 6: rddata = rtc_dayofweek;

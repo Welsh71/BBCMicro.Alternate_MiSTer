@@ -72,10 +72,12 @@ architecture Behavioral of R65C02 is
 		cycleStack3,
 		cycleStack4,
 		cycleJump,	      -- Last cycle of Jsr, Jmp. Next fetch address is target addr.
+		cycleDecimal,     -- Extra cycle of ADC/SBC in decimal mode (65C02)
 		cycleEnd
 	);
 	signal theCpuCycle : cpuCycles;
 	signal nextCpuCycle : cpuCycles;
+	signal seqCpuCycle : cpuCycles;     -- before the decimal mode cycle is added
 	signal updateRegisters : boolean;
 	signal processIrq : std_logic;
 	signal nmiReg: std_logic;
@@ -865,7 +867,8 @@ calcInterrupt: process(clk)
 	begin
 		if rising_edge(clk) then
 			if enable = '1' then
-				if theCpuCycle = cycleStack4 or reset = '0' then
+				-- BRK does not take a pending NMI: it follows after the BRK
+				if (theCpuCycle = cycleStack4 and irqActive = '1') or reset = '0' then
 					nmiReg <= '1';
 				end if;            
 				if nextCpuCycle /= cycleBranchTaken	and nextCpuCycle /= opcodeFetch then
@@ -979,112 +982,127 @@ calcTheOpcode:	process(clk)
 
 	-- Determine the next cpu cycle. After the last cycle we always
 	-- go to opcodeFetch to get the next opcode.
+	-- ADC and SBC take one more cycle in decimal mode on a 65C02
+	nextCpuCycle <= cycleDecimal when seqCpuCycle = opcodeFetch and theCpuCycle /= opcodeFetch
+	                              and theCpuCycle /= cycleDecimal and D = '1'
+	                              and (opcInfo(aluMode2From to aluMode2To) = aluModeAdc
+	                                or opcInfo(aluMode2From to aluMode2To) = aluModeSbc) else
+	                seqCpuCycle;
+
 calcNextCpuCycle: process(theCpuCycle, opcInfo, theOpcode, indexOut, T, N, V, C, Z)
 	begin
-		nextCpuCycle <= opcodeFetch;
+		seqCpuCycle <= opcodeFetch;
 
 		case theCpuCycle is
-		when opcodeFetch =>		nextCpuCycle <= cycle2;
+		when opcodeFetch =>		seqCpuCycle <= cycle2;
 		when cycle2 =>							if opcInfo(opcBranch) = '1' then
 														if (N = theOpcode(5) and theOpcode(7 downto 6) = "00")
 															or (V = theOpcode(5) and theOpcode(7 downto 6) = "01")
 															or (C = theOpcode(5) and theOpcode(7 downto 6) = "10")
 															or (Z = theOpcode(5) and theOpcode(7 downto 6) = "11")
 															or (theOpcode(7 downto 0) = x"80")	then			-- Branch condition is true
-																	nextCpuCycle <= cycleBranchTaken;
+																	seqCpuCycle <= cycleBranchTaken;
 														end if;
 													elsif (opcInfo(opcStackUp) = '1') then
-														nextCpuCycle <= cycleStack1;
+														seqCpuCycle <= cycleStack1;
 													elsif opcInfo(opcStackAddr) = '1'	and opcInfo(opcStackData) = '1' then
-														nextCpuCycle <= cycleStack2;
+														seqCpuCycle <= cycleStack2;
 													elsif opcInfo(opcStackAddr) = '1' then
-														nextCpuCycle <= cycleStack1;
+														seqCpuCycle <= cycleStack1;
 													elsif opcInfo(opcStackData) = '1' then
-														nextCpuCycle <= cycleWrite;
+														seqCpuCycle <= cycleWrite;
 													elsif opcInfo(opcAbsolute) = '1' then
-														nextCpuCycle <= cycle3;
+														seqCpuCycle <= cycle3;
 													elsif opcInfo(opcIndirect) = '1' then
 															if opcInfo(indexX) = '1' then
-																	nextCpuCycle <= cyclePreIndirect;			
+																	seqCpuCycle <= cyclePreIndirect;			
 																else
-																	nextCpuCycle <= cycleIndirect;
+																	seqCpuCycle <= cycleIndirect;
 															end if;					
 													elsif opcInfo(opcZeroPage) = '1' then
 															if opcInfo(opcWrite) = '1' then
 																	if (opcInfo(indexX) = '1')	or (opcInfo(indexY) = '1') then
-																			nextCpuCycle <= cyclePreWrite;
+																			seqCpuCycle <= cyclePreWrite;
 																		else						
-																			nextCpuCycle <= cycleWrite;
+																			seqCpuCycle <= cycleWrite;
 																	end if;						
 															else
 																	if (opcInfo(indexX) = '1')	or (opcInfo(indexY) = '1') then
-																			nextCpuCycle <= cyclePreRead;
+																			seqCpuCycle <= cyclePreRead;
 																		else						
-																			nextCpuCycle <= cycleRead2;
+																			seqCpuCycle <= cycleRead2;
 																	end if;						
 															end if;					
 													elsif opcInfo(opcJump) = '1' then
-																nextCpuCycle <= cycleJump;
+																seqCpuCycle <= cycleJump;
 													end if;
-		when cycle3 =>					nextCpuCycle <= cycleRead;
+		when cycle3 =>					seqCpuCycle <= cycleRead;
+														if theOpcode = x"6C" or theOpcode = x"7C" then
+																seqCpuCycle <= cyclePreRead;    -- 65C02: jmp (ind) and (abs,x) take 6 cycles
+														end if;
 														if opcInfo(opcWrite) = '1' then
 																if (opcInfo(indexX) = '1')	or (opcInfo(indexY) = '1') then
-																		nextCpuCycle <= cyclePreWrite;
+																		seqCpuCycle <= cyclePreWrite;
 																	else						
-																		nextCpuCycle <= cycleWrite;
+																		seqCpuCycle <= cycleWrite;
 																end if;					
 														end if;
 														if (opcInfo(opcIndirect) = '1')	and (opcInfo(indexX) = '1') then
 																	if opcInfo(opcWrite) = '1' then
-																			nextCpuCycle <= cycleWrite;
+																			seqCpuCycle <= cycleWrite;
 																		else					
-																			nextCpuCycle <= cycleRead2;
+																			seqCpuCycle <= cycleRead2;
 																	end if;
 														end if;
-		when cyclePreIndirect =>			nextCpuCycle <= cycleIndirect;
-		when cycleIndirect =>			nextCpuCycle <= cycle3;
+		when cyclePreIndirect =>			seqCpuCycle <= cycleIndirect;
+		when cycleIndirect =>			seqCpuCycle <= cycle3;
 		when cycleBranchTaken =>		if indexOut(8) /= T(7) then
-													nextCpuCycle <= cycleBranchPage;
+													seqCpuCycle <= cycleBranchPage;
 												end if;
 		when cyclePreRead =>				if opcInfo(opcZeroPage) = '1' then
-													nextCpuCycle <= cycleRead2;
+													seqCpuCycle <= cycleRead2;
+												elsif opcInfo(opcJump) = '1' then
+													seqCpuCycle <= cycleRead;
 												end if;
 		when cycleRead =>
 												if opcInfo(opcJump) = '1' then
-													nextCpuCycle <= cycleJump;
+													seqCpuCycle <= cycleJump;
 												elsif indexOut(8) = '1' then
-														nextCpuCycle <= cycleRead2;
+														seqCpuCycle <= cycleRead2;
 												elsif opcInfo(opcRmw) = '1' then
-													nextCpuCycle <= cycleRmw;
-														if opcInfo(indexX) = '1' or opcInfo(indexY) = '1' then
-															nextCpuCycle <= cycleRead2;
+													seqCpuCycle <= cycleRmw;
+														-- 65C02: shifts and rotates abs,x skip the fix-up cycle when no page
+														-- is crossed; INC and DEC never do
+														if (opcInfo(indexX) = '1' or opcInfo(indexY) = '1') and
+															not (theOpcode(7) = '0' and theOpcode(4 downto 0) = "11110") then
+															seqCpuCycle <= cycleRead2;
 														end if;
 												end if;											
 		when cycleRead2 => 			if opcInfo(opcRmw) = '1' then
-												nextCpuCycle <= cycleRmw;
+												seqCpuCycle <= cycleRmw;
 											end if;											
-		when cycleRmw =>				nextCpuCycle <= cycleWrite;
-		when cyclePreWrite =>		nextCpuCycle <= cycleWrite;
-		when cycleStack1 =>			nextCpuCycle <= cycleRead;
+		when cycleRmw =>				seqCpuCycle <= cycleWrite;
+		when cyclePreWrite =>		seqCpuCycle <= cycleWrite;
+		when cycleStack1 =>			seqCpuCycle <= cycleRead;
 											if opcInfo(opcStackAddr) = '1' then
-												nextCpuCycle <= cycleStack2;
+												seqCpuCycle <= cycleStack2;
 											end if;				
-		when cycleStack2 =>			nextCpuCycle <= cycleStack3;
+		when cycleStack2 =>			seqCpuCycle <= cycleStack3;
 											if opcInfo(opcRti) = '1' then
-												nextCpuCycle <= cycleRead;
+												seqCpuCycle <= cycleRead;
 											end if;
 											if opcInfo(opcStackData) = '0' and opcInfo(opcStackUp) = '1' then
-												nextCpuCycle <= cycleJump;
+												seqCpuCycle <= cycleJump;
 											end if;
-		when cycleStack3 =>			nextCpuCycle <= cycleRead;
+		when cycleStack3 =>			seqCpuCycle <= cycleRead;
 											if opcInfo(opcStackData) = '0' or opcInfo(opcStackUp) = '1' then
-												nextCpuCycle <= cycleJump;
+												seqCpuCycle <= cycleJump;
 											elsif opcInfo(opcStackAddr) = '1' then
-												nextCpuCycle <= cycleStack4;				
+												seqCpuCycle <= cycleStack4;				
 											end if;
-		when cycleStack4 =>			nextCpuCycle <= cycleRead;
+		when cycleStack4 =>			seqCpuCycle <= cycleRead;
 		when cycleJump =>				if opcInfo(opcIncrAfter) = '1' then
-												nextCpuCycle <= cycleEnd;
+												seqCpuCycle <= cycleEnd;
 											end if;				
 		when others =>					null;
 		end case;
@@ -1405,12 +1423,20 @@ calcNextAddr: process(theCpuCycle, opcInfo, indexOut, T, reset)
 													nextAddr <= nextAddrDecrH;
 											end if;
 		when cyclePreRead =>					nextAddr <= nextAddrZPIndexed;
+											if opcInfo(opcJump) = '1' then
+													nextAddr <= nextAddrHold;
+											end if;
+		when cycleDecimal =>				nextAddr <= nextAddrHold;
 		when cycleRead =>						nextAddr <= nextAddrPc;
 											if opcInfo(opcJump) = '1' then
 													-- Emulate 6510 bug, jmp(xxFF) fetches from same page.
 													-- Replace with nextAddrIncr if emulating 65C02 or later cpu.
 													nextAddr <= nextAddrIncr;
 													--nextAddr <= nextAddrIncrL;	
+													if opcInfo(opcRti) = '1' then
+														-- the stack wraps within page 1
+														nextAddr <= nextAddrIncrL;
+													end if;
 											elsif indexOut(8) = '1' then
 													nextAddr <= nextAddrIncrH;
 											elsif opcInfo(opcRmw) = '1' then
@@ -1476,7 +1502,7 @@ calcAddr: process(clk)
 				when nextAddrDecrH => myAddr(15 downto 8) <= myAddrDecrH;
 				when nextAddrPc => myAddr <= PC;
 				when nextAddrIrq =>myAddr <= X"FFFE";
-					if nmiReg = '0' then
+					if nmiReg = '0' and irqActive = '1' then
 						myAddr <= X"FFFA";
 					end if;
 				when nextAddrReset => myAddr <= X"FFFC";

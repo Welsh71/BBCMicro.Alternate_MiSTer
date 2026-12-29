@@ -214,6 +214,17 @@ module tb;
     mode = 3; command(8'hC0, 0);
     check(nreads == 6 && !done_st[4], "read address ok");
 
+    $display("K: write-protected disc");
+    img_wp = 2'b01; floppy_side = 1; sdw0 = sdwrites;
+    mode = 0; command(8'hA0, 0);
+    check(done_st[6] && !st[0] && nbytes == 0, "write sector: write protect bit, no data");
+    command(8'hA4, 0);
+    check(done_st[6] && !st[0] && nbytes == 0, "write sector with head settle: the same");
+    check(sdwrites == sdw0, "SD card not written");
+    mode = 3; command(8'h80, 0);
+    check(nreads == 256 && (done_st & 8'h5C) == 0, "read sector still ok");
+    img_wp = 2'b00;
+
     $display("sd reads=%0d writes=%0d", sdreads, sdwrites);
     if (errors) $display("*** %0d FAILURES ***", errors); else $display("ALL PASSED");
     $finish;

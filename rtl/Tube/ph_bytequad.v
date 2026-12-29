@@ -64,11 +64,8 @@ module ph_bytequad (
        default: h_datamux_r = 8'bx;
      endcase // case h_selectData
 
-`ifdef USE_FIFO_FOR_PH_REG1
+   // 24 bytes deep, as in the real Tube ULA
    ph_fifo    ph_reg1 (
-`else
-   ph_byte    ph_reg1 (
-`endif
                         .h_rst_b(h_rst_b),
                         .h_rd(h_rd),
                         .h_selectData(h_selectData[0]),

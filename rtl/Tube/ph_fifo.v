@@ -14,46 +14,27 @@ module ph_fifo (
                 output p_full
                 );
 
-wire fifo_rst;
-wire fifo_wr_clk;
-wire fifo_rd_clk;
-wire [7:0] fifo_din;
-wire fifo_wr_en;
-wire fifo_rd_en;
-wire [7:0] fifo_dout;
-wire fifo_full;
-wire fifo_empty;
+// The 24-byte parasite to host FIFO of Tube register 1 (VDU output).
+// MiSTer: h_phi2 and p_phi2 are the same 48 MHz clock and each select is high for one
+// clock per access, so the pointers can be compared directly. This replaces the
+// Xilinx/Altera FIFO cores of the original.
+reg  [7:0] mem[0:31];
+reg  [5:0] wptr, rptr;
+wire [5:0] used = wptr - rptr;
 
-`ifdef ALTERA
-ph_fifo_core_altera ph_fifo_core (
-`elsif SPARTAN3
-ph_fifo_core_spartan3 ph_fifo_core (
-`else
-ph_fifo_core_spartan6 ph_fifo_core (
-`endif
-  .rst(fifo_rst),       // input rst
-  .wr_clk(fifo_wr_clk), // input wr_clk
-  .rd_clk(fifo_rd_clk), // input rd_clk
-  .din(fifo_din),       // input [7 : 0] din
-  .wr_en(fifo_wr_en),   // input wr_en
-  .rd_en(fifo_rd_en),   // input rd_en
-  .dout(fifo_dout),     // output [7 : 0] dout
-  .full(fifo_full),     // output full
-  .empty(fifo_empty)    // output empty
-);
+assign p_full           = (used >= 6'd24);
+assign h_data_available = (used != 6'd0);
+assign h_data           = mem[rptr[4:0]];
 
-assign fifo_rst = ~h_rst_b;
+always @(posedge p_phi2)
+    if (p_selectData & ~p_rdnw & ~p_full) mem[wptr[4:0]] <= p_data;
 
-// Parasite
-assign fifo_din = p_data;
-assign p_full = fifo_full;
-assign fifo_wr_clk = p_phi2;
-assign fifo_wr_en = p_selectData & ~p_rdnw;
+always @(posedge p_phi2 or negedge h_rst_b)
+    if (!h_rst_b)                              wptr <= 6'd0;
+    else if (p_selectData & ~p_rdnw & ~p_full) wptr <= wptr + 6'd1;
 
-// Host
-assign fifo_rd_clk = h_phi2;
-assign fifo_rd_en = h_selectData & h_rd;
-assign h_data = fifo_empty ? 8'hAA : fifo_dout;
-assign h_data_available = ~fifo_empty;
+always @(posedge h_phi2 or negedge h_rst_b)
+    if (!h_rst_b)                                       rptr <= 6'd0;
+    else if (h_selectData & h_rd & h_data_available)    rptr <= rptr + 6'd1;
 
 endmodule // ph_fifo

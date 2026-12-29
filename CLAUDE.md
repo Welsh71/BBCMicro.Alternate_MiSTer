@@ -104,7 +104,7 @@ Notes for Claude Code working in this repository. Read this before changing anyt
   CRLF files to LF, so edit them with the Edit tool or Python in binary mode.
 - CONF_STR (OSD menu) text: never use a comma inside a menu label (a comma ends the field), and keep
   labels short (about 24 characters).
-- Status bits in use: 0, 2-16, 21-22, 25-30, 32-39. Bit 39 is the RAM-clear trigger.
+- Status bits in use: 0, 2-16, 19-23, 25-30, 32-39. Bit 39 is the RAM-clear trigger.
 - Core name (first CONF_STR field) is `BBCMicro.Alternate`. Main_MiSTer names `config/` files,
   `saves/` and the `games/` folder after it, so don't change it casually.
 - Licences: b-em is GPL v2 and may be used as a reference; beebjit is GPL v3 and is only used to

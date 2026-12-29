@@ -343,10 +343,12 @@ always @(posedge clk_sys) if(reset_req) m128 <= model_master;
 
 // Filesystem for the running machine (see fs_* above), so changing the menu never swaps
 // ROMs or the disc controller under a running machine.
-wire mmfsv1 = fs_mmfsv1(m128, fs_m, fs_b);
-wire mmfsv2 = fs_mmfsv2(m128, fs_m, fs_b);
+reg  [2:0] run_fs_m = 0, run_fs_b = 0;
+always @(posedge clk_sys) if(reset_req) {run_fs_m, run_fs_b} <= {fs_m, fs_b};
+wire mmfsv1 = fs_mmfsv1(m128, run_fs_m, run_fs_b);
+wire mmfsv2 = fs_mmfsv2(m128, run_fs_m, run_fs_b);
 wire mmfs   = mmfsv1 || mmfsv2;
-wire dfs    = fs_dfs(m128, fs_m, fs_b);
+wire dfs    = fs_dfs(m128, run_fs_m, run_fs_b);
 reg  fdc_8271 = 1'b1;   // Model B: Intel 8271 + DFS 1.20, else WD1770 + DFS 2.26
 always @(posedge clk_sys) if(reset_req) fdc_8271 <= fs_8271(model_master, fs_b);
 
@@ -644,6 +646,7 @@ bbc_micro_core BBCMicro(
 	.fdc_8271       ( fdc_8271       ),
 	.img_mounted    ( img_mounted[2:1] ),
 	.img_size       ( img_size       ),
+	.img_readonly   ( img_readonly   ),
 	.sd_lba         ( fd_sd_lba      ),
 	.sd_rd          ( sd_rd[2:1]       ),
 	.sd_wr          ( sd_wr[2:1]       ),
@@ -835,7 +838,7 @@ drive_sound #(.CLK_HZ(96000000)) drive_sound
 	.clk(clk_sys),
 	.rst(RESET),
 	.level(status[38:37]),
-	.relay_en(1'b0),          // relay click removed from the menu (status bit 39 now unused)
+	.relay_en(1'b0),          // relay click removed from the menu (status bit 39 is now the RAM clear)
 	.motor(ds_motor_s[1]),
 	.step(ds_step_s[1]),
 	.seek_tog(ds_seek_s[1]),

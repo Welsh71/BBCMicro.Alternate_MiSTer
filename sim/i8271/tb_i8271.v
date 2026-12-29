@@ -38,6 +38,7 @@ wire [7:0] dout;
 wire       nmi;
 reg  [1:0] img_mounted = 0;
 reg [31:0] img_size = 0;
+reg  [1:0] img_wp = 0;
 wire       ext_drive, ext_rd, ext_wr;
 wire [31:0] ext_lba;
 reg        ext_busy = 0;
@@ -52,7 +53,7 @@ i8271 dut(
 	.clk(clk), .ce4m(ce4m), .reset(reset),
 	.cpu_ce(cpu_ce), .cpu_sel(sel), .cpu_rw(rw), .cpu_addr(addr), .cpu_din(din), .cpu_dout(dout),
 	.nmi(nmi),
-	.img_mounted(img_mounted), .img_size(img_size),
+	.img_mounted(img_mounted), .img_size(img_size), .img_wp(img_wp),
 	.ext_drive(ext_drive), .ext_lba(ext_lba), .ext_rd(ext_rd), .ext_wr(ext_wr), .ext_busy(ext_busy),
 	.buf_addr(buf_addr), .buf_din(buf_din), .buf_we(buf_we), .buf_q(buf_q),
 	.drive_led(led), .disk_info(info)
@@ -416,6 +417,20 @@ initial begin
 	command(8'h7D, 1, 8'h12, 0, 0, 0, 0);
 	get_result;
 	check(res == 10, "track register = 10");
+
+	// ---- 10a. write-protected disc: write and format refused, nothing written
+	img_wp = 2'b01; k = xfers;
+	command(8'h4B, 3, 8'd10, 8'd0, 8'h21, 0, 0);
+	ntx = 0; transfer;
+	check(res == 8'h12, "write to a protected disc: result 12");
+	command(8'h63, 5, 8'd10, 8'd0, 8'h2A, 0, 0);
+	ntx = 0; transfer;
+	check(res == 8'h12, "format of a protected disc: result 12");
+	check(xfers == k, "protected disc: SD card not accessed");
+	command(8'h6C, 0, 0, 0, 0, 0, 0);
+	get_result;
+	check(res[3], "drive status: write protected");
+	img_wp = 2'b00;
 
 	// ---- 11. no disc in a drive: eject drive 1 and read
 	img_size <= 0; img_mounted <= 2'b10; repeat (4) @(posedge clk); img_mounted <= 0;

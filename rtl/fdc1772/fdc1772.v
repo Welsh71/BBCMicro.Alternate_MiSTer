@@ -589,6 +589,16 @@ always @(posedge clkcpu) begin
 					busy <= 1'b0;
 					irq_set <= 1'b1; // emit irq when command done
 					RNF <= 1'b1;
+				end else if (cmd[7:5] == 3'b101 && fd_writeprot) begin
+					// write sector on a protected disc: end with the write protect bit
+					// set, busy for ~100us as for write track below
+					if (!notready_wait) begin
+						delay_cnt <= CLK_EN/10;
+						notready_wait <= 1'b1;
+					end else begin
+						busy <= 1'b0;
+						irq_set <= 1'b1;
+					end
 				end else if (cmd[2] && !notready_wait) begin
 					// e flag: 15 ms settling delay
 					delay_cnt <= 16'd15*CLK_EN;

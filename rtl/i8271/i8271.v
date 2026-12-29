@@ -40,6 +40,7 @@ module i8271
 	// Disc images (VD 0 = drive 0, VD 1 = drive 1)
 	input       [1:0] img_mounted,
 	input      [31:0] img_size,
+	input       [1:0] img_wp,      // disc is write protected
 
 	// Shared SD port and sector buffer in fdc1772.v
 	output reg        ext_drive,
@@ -70,6 +71,7 @@ localparam ST_NDMA  = 2;
 // ------------------------------------------------------------------ result codes
 localparam R_OK        = 8'h00;
 localparam R_NOT_FOUND = 8'h18;
+localparam R_WRITE_PROT = 8'h12;
 
 // ------------------------------------------------------------------ timing (4MHz ticks)
 localparam BYTE_TICKS  = 9'd255;      // 64us per byte (FM, 125kbit/s)
@@ -294,6 +296,7 @@ always @(posedge clk) begin
 		case (cmd)
 			6'h2C: begin // read drive status
 				result <= 8'h80 | (drvout[7] ? 8'h40 : 8'h00) | (index ? 8'h10 : 8'h00) |
+				          (img_wp[drvout[7]] ? 8'h08 : 8'h00) |
 				          (drvout[6] ? 8'h04 : 8'h00) | (phys == 7'd0 ? 8'h02 : 8'h00);
 				status <= 8'h00 | (8'd1 << ST_RESF);
 			end
@@ -380,7 +383,9 @@ always @(posedge clk) begin
 			end
 
 		S_SECTOR:
-			if (op == OP_READID) begin
+			if ((op == OP_WRITE || op == OP_FORMAT) && present[drv] && img_wp[drv]) begin
+				finish(R_WRITE_PROT);
+			end else if (op == OP_READID) begin
 				// IDs come from the track as it spins past: track, head 0, sector, size 1
 				if (!present[drv] || (side && !dsided[drv])) begin
 					delay_ms <= 16'd400; ms_sub <= MS_TICKS; next_state <= S_DONE;

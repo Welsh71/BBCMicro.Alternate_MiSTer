@@ -84,6 +84,9 @@ signal ext_key    :  std_logic;
 -- Internal signals
 type key_matrix is array(0 to 15) of std_logic_vector(7 downto 0);
 signal keys			:	key_matrix;
+-- The PC's two Shift and two Ctrl keys share one key each on the BBC: remember them
+-- separately, so letting go of one while the other is held does not release it
+signal shift_l, shift_r, ctrl_l, ctrl_r : std_logic;
 signal col			:	unsigned(3 downto 0);
 signal press		:	std_logic;
 
@@ -153,6 +156,10 @@ begin
 		if nRESET = '0' then
 			
 			BREAK_OUT <= '0';
+			shift_l <= '0';
+			shift_r <= '0';
+			ctrl_l  <= '0';
+			ctrl_r  <= '0';
 			
 			keys(0) <= (others => '0');
 			keys(1) <= (others => '0');
@@ -196,8 +203,8 @@ begin
 					
 				-- Decode scan codes
 				case keyb_data is
-				when X"12" => keys(0)(0) <= press; -- Left SHIFT
-				when X"59" => keys(0)(0) <= press; -- Right SHIFT
+				when X"12" => shift_l <= press; keys(0)(0) <= press or shift_r; -- Left SHIFT
+				when X"59" => shift_r <= press; keys(0)(0) <= press or shift_l; -- Right SHIFT
 				when X"15" => keys(0)(1) <= press; -- Q
 				when X"09" => keys(0)(2) <= press; -- F10 (F0)
 				when X"16" => keys(0)(3) <= press; -- 1
@@ -206,7 +213,12 @@ begin
 								  keys(0)(4) <= ext_key and press; -- R ALT doubles as capslock
 				when X"0D" => keys(0)(6) <= press; -- TAB
 				when X"76" => keys(0)(7) <= press; -- ESCAPE
-				when X"14" => keys(1)(0) <= press; -- LEFT/RIGHT CTRL (CTRL)
+				when X"14" => -- LEFT/RIGHT CTRL (CTRL)
+					if ext_key = '1' then
+						ctrl_r <= press; keys(1)(0) <= press or ctrl_l;
+					else
+						ctrl_l <= press; keys(1)(0) <= press or ctrl_r;
+					end if;
 				when X"26" => keys(1)(1) <= press; -- 3
 				when X"1D" => keys(1)(2) <= press; -- W
 				when X"1E" => keys(1)(3) <= press; -- 2

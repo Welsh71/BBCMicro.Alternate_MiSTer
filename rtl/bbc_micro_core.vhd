@@ -223,6 +223,7 @@ entity bbc_micro_core is
 		fdc_8271       : in   std_logic := '0';  -- Model B: Intel 8271 (DFS 1.20) instead of the 1770
 		img_mounted    : in   std_logic_vector(1 downto 0);
 		img_size       : in   std_logic_vector(31 downto 0);
+		img_readonly   : in   std_logic := '0';
 		sd_lba         : out  std_logic_vector(31 downto 0);
 		sd_rd          : out  std_logic_vector(1 downto 0);
 		sd_wr          : out  std_logic_vector(1 downto 0);
@@ -339,6 +340,7 @@ component i8271 is
 		nmi              : out std_logic;
 		img_mounted      : in  std_logic_vector( 1 downto 0);
 		img_size         : in  std_logic_vector(31 downto 0);
+		img_wp           : in  std_logic_vector( 1 downto 0);
 		ext_drive        : out std_logic;
 		ext_lba          : out std_logic_vector(31 downto 0);
 		ext_rd           : out std_logic;
@@ -702,6 +704,11 @@ signal sid_enable       :   std_logic;
 -- Optional Music5000
 signal music5000_ao_l   :   std_logic_vector(15 downto 0);
 signal music5000_ao_r   :   std_logic_vector(15 downto 0);
+-- Disc image inserted, brought into clock_48 (see the FDC section)
+signal img_mounted_s1   :   std_logic_vector(1 downto 0) := "00";
+signal img_mounted_s2   :   std_logic_vector(1 downto 0) := "00";
+signal img_wp           :   std_logic_vector(1 downto 0) := "00";
+
 signal music5000_do     :   std_logic_vector(7 downto 0);
 
 -- Optional Tube
@@ -1497,25 +1504,41 @@ begin
 
     -- This version assumes only one source is playing at once
     process(sound_ao, sid_ao, music5000_ao_l, music5000_ao_r)
-        variable l : std_logic_vector(15 downto 0);
-        variable r : std_logic_vector(15 downto 0);
+        -- Two spare bits: the sources together can pass 16 bits, and must be limited
+        -- rather than wrap round
+        variable l : std_logic_vector(17 downto 0);
+        variable r : std_logic_vector(17 downto 0);
+        function limit(v : std_logic_vector(17 downto 0)) return std_logic_vector is
+        begin
+            if v(17 downto 15) = "000" or v(17 downto 15) = "111" then
+                return v(15 downto 0);
+            elsif v(17) = '0' then
+                return x"7FFF";
+            else
+                return x"8000";
+            end if;
+        end function;
+        function ext(v : std_logic_vector(15 downto 0)) return std_logic_vector is
+        begin
+            return v(15) & v(15) & v;
+        end function;
     begin
         -- SN76489 output is 8-bit unsigned and is 0x00 when no sound is playing
         -- attenuate by one bit as to try to match level with other sources
-        l := std_logic_vector("00" & sound_ao(7 downto 0) & "000000");
-        r := std_logic_vector("00" & sound_ao(7 downto 0) & "000000");
+        l := "0000" & sound_ao(7 downto 0) & "000000";
+        r := "0000" & sound_ao(7 downto 0) & "000000";
         if IncludeSID then
             -- SID output is 16-bit unsigned
-            l := l + (sid_ao(17 downto 2) - x"8000");
-            r := r + (sid_ao(17 downto 2) - x"8000");
+            l := l + ext(sid_ao(17 downto 2) - x"8000");
+            r := r + ext(sid_ao(17 downto 2) - x"8000");
         end if;
         if IncludeMusic5000 then
             -- Music 5000 output is 16-bit signed
-            l := l + music5000_ao_l;
-            r := r + music5000_ao_r;
+            l := l + ext(music5000_ao_l);
+            r := r + ext(music5000_ao_r);
         end if;
-        audio_l <= l;
-        audio_r <= r;
+        audio_l <= limit(l);
+        audio_r <= limit(r);
     end process;
 
 --------------------------------------------------------
@@ -2184,6 +2207,23 @@ begin
 	
 	 -- FDC
 
+    -- img_mounted comes from hps_io (clk_sys). Used directly, the "disc inserted" event
+    -- reached the controllers' many flip-flops up to 3.5 ns too late and could be seen by
+    -- some and missed by others. Two flip-flops here give them all the same edge.
+    -- img_size is set before img_mounted, and img_readonly with it.
+    process(clock_48)
+    begin
+        if rising_edge(clock_48) then
+            img_mounted_s1 <= img_mounted;
+            img_mounted_s2 <= img_mounted_s1;
+            for i in 0 to 1 loop
+                if img_mounted_s1(i) = '1' and img_mounted_s2(i) = '0' then
+                    img_wp(i) <= img_readonly;
+                end if;
+            end loop;
+        end if;
+    end process;
+
 	fdc : fdc1772
 	port map
 	(
@@ -2201,9 +2241,9 @@ begin
 		drq => fdc_drq,
 
 		-- The following signals are all passed in from the Top module
-		img_mounted => img_mounted,
+		img_mounted => img_mounted_s2,
 		img_size => img_size,
-		img_wp => "00",
+		img_wp => img_wp,
 
 		sd_lba => sd_lba,
 		sd_rd => sd_rd,
@@ -2248,8 +2288,9 @@ begin
 		cpu_din     => cpu_do,
 		cpu_dout    => i8271_do,
 		nmi         => i8271_nmi,
-		img_mounted => img_mounted,
+		img_mounted => img_mounted_s2,
 		img_size    => img_size,
+		img_wp      => img_wp,
 		ext_drive   => x_drive,
 		ext_lba     => x_lba,
 		ext_rd      => x_rd,

@@ -31,6 +31,7 @@ signal mux         : std_logic_vector(1 downto 0);
 signal mode        : std_logic;
 signal flag        : std_logic;
 signal value       : std_logic_vector(11 downto 0);
+signal channel     : std_logic_vector(11 downto 0);
 signal busy_n      : std_logic;
 signal completed_n : std_logic;
 signal counter     : unsigned(13 downto 0);
@@ -46,6 +47,7 @@ begin
             counter      <= (others => '0');
             busy_n       <= '1';
             completed_n  <= '1';
+            value        <= (others => '0');
         elsif rising_edge(clk) then
             if cpu_clken = '1' then
                 -- Write
@@ -68,6 +70,9 @@ begin
                     if counter = 0 then
                         busy_n       <= '1';
                         completed_n  <= '0';
+                        -- The result is held until the next conversion ends, as in the
+                        -- real chip, so the two bytes the CPU reads always belong together
+                        value        <= channel;
                     end if;
                 end if;
             end if;
@@ -95,7 +100,7 @@ begin
     end process;
 
 
-    value <= ch0 when mux = "00" else
+    channel <= ch0 when mux = "00" else
              ch1 when mux = "01" else
              ch2 when mux = "10" else
              ch3;
