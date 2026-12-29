@@ -346,24 +346,17 @@ module tube (
 
    // Latch host side register select signals on phi2 - found that the L1B CPLD was
    // more robust when this was done avoiding bus hold issues ?
-   always @ (negedge h_phi2 or negedge h_rst_b)
+   // MiSTer: h_phi2 is the 48 MHz system clock and h_cs_b is only low for the one clock
+   // that ends the CPU cycle, so the selects are used directly at the rising edge. The
+   // original registered them on the falling edge, for a real phi2. Here that edge comes
+   // only 5.2 ns after h_cs_b changes, which was too tight, and the multicycle constraint
+   // on the core hid it from the timing report.
+   always @ ( * )
      begin
-        if ( ! h_rst_b )
-          begin
-             h_select_fifo_q_r <= 4'h0;
-             h_select_reg0_q_r <= 1'b0;
-             h_rdnw_q_r <= 1'b0;
-          end
-        else
-          begin
-             h_rdnw_q_r <= h_rdnw;
-             h_select_reg0_q_r    <= h_select_reg0_d_w;
-             h_select_fifo_q_r[0] <= h_select_fifo_d_w[0];
-             h_select_fifo_q_r[1] <= h_select_fifo_d_w[1];
-             h_select_fifo_q_r[2] <= h_select_fifo_d_w[2];
-             h_select_fifo_q_r[3] <= h_select_fifo_d_w[3];
-          end
-     end // always @ ( negedge h_phi2 or negedge h_rst_b )
+        h_rdnw_q_r        = h_rdnw;
+        h_select_reg0_q_r = h_select_reg0_d_w;
+        h_select_fifo_q_r = h_select_fifo_d_w;
+     end
 
 
    // Provide option for retiming read of status/command reg from host to parasite
