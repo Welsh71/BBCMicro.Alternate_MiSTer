@@ -1,5 +1,7 @@
 # BBCMicro.Alternate_MiSTer
 
+> 🎉 **Happy New Year!** Wishing you all the best for 2027. Thank you for using this core, and I hope you have many happy hours with your Beeb in the year ahead.
+
 A BBC Micro Model B / Master 128 core for [MiSTer](https://github.com/MiSTer-devel), maintained by Paul Stewart ([Welsh71](https://github.com/Welsh71)).
 
 This continues [sharpie7/BeebFpga_MiSTer](https://github.com/sharpie7/BeebFpga_MiSTer), which brought the [BeebFPGA](https://github.com/hoglet67/BeebFpga) emulation by David Banks ([hoglet67](https://github.com/hoglet67)) and others onto the harness of the [official MiSTer core](https://github.com/MiSTer-devel/BBCMicro_MiSTer). That project has not been updated since 2022, so new work and releases now happen here. All credit for the original port and emulation goes to those authors.
