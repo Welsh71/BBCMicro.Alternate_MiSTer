@@ -24,6 +24,13 @@ This continues [sharpie7/BeebFpga_MiSTer](https://github.com/sharpie7/BeebFpga_M
 - **Second analogue joystick fixed**: its X and Y used to copy the first joystick.
 - **Autostart works with `.ssd` and `.dsd` discs**: with *Autostart* set to Yes, loading a disc in drive 0 resets the machine and boots it. Before, only the MMFS image did.
 - **Master 128 clock keeps correct time**: it used to run 1.5 times too fast.
+- **Sound chip plays in tune**: notes were slightly flat, more so the higher they were (about 1.6% at 2 kHz, 9% at 12.5 kHz), changes of pitch could leave a tiny gap, and buzzing "periodic" noise was 7% too high.
+- **Master 128 and 65C02 co-processor run at exactly the right speed**: a few instructions took one cycle too many or too few. A BRK is also no longer lost when an NMI arrives at the same moment.
+- **More reliable disc loading and co-processor**: inserting a disc and access to the Tube are now timed safely, and the Tube has its full 24-byte output buffer.
+- **Read-only disc images are write protected**: saving to one now gives the disc system's own error. Before, the save seemed to work but was lost.
+- **Changing the filesystem in the menu waits for a reset**, so it can't upset a running program.
+- **Either Shift (or Ctrl) key can be let go while the other is held**, and analogue joystick readings no longer change while they are being read.
+- **Music 5000 and normal sound together** no longer distort harshly when loud.
 - Timing-closure work across the design for a more reliable 96 MHz build.
 
 This core supports the original features of the MiSTer core:
@@ -246,7 +253,7 @@ As it was back in the day, interlaced video will judder a little on some display
 ## Known Bugs and Limitations
 
 - You must manually apply reset using the menu if you change the hardware configuration
-- Sound mixing between the Music 5000 output and the BBC sound isn't good. Don't play both at once.
+- The Music 5000 is much louder than the BBC's own sound when both play at once.
 - Master 128 does not save its CMOS settings, though some important values can be configured via F12 OSD
 - The "VideoNuLA" (a modern upgrade to the original VideoULA) is not supported.
 - Drives 2 and 3 in DFS are the second sides of the discs in drives 0 and 1, as on a real BBC Micro, so they only work with double-sided (`.dsd`) images. On a single-sided `.ssd` they give a disc error.

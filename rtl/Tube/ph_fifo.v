@@ -18,7 +18,9 @@ module ph_fifo (
 // MiSTer: h_phi2 and p_phi2 are the same 48 MHz clock and each select is high for one
 // clock per access, so the pointers can be compared directly. This replaces the
 // Xilinx/Altera FIFO cores of the original.
-reg  [7:0] mem[0:31];
+// Kept in plain registers: an MLAB may write on the falling clock edge, which the
+// timing constraints do not check properly for the gated 48 MHz clock.
+(* ramstyle = "logic" *) reg [7:0] mem[0:31];
 reg  [5:0] wptr, rptr;
 wire [5:0] used = wptr - rptr;
 
