@@ -13,6 +13,7 @@ module tb;
 
   reg  [1:0] floppy_drive = 2'b11;
   reg        floppy_reset = 0;
+  reg        floppy_side = 1;                     // 0 = side 1 (DFS drives 2/3)
   reg  [1:0] img_mounted = 0, img_wp = 0;
   reg [31:0] img_size = 0;
   reg  [1:0] cpu_addr = 0; reg cpu_sel = 0, cpu_rw = 1; reg [7:0] cpu_din = 0;
@@ -21,7 +22,7 @@ module tb;
   reg [8:0] sd_buff_addr = 0; reg [7:0] sd_dout = 0; reg sd_dout_strobe = 0; wire [7:0] sd_din;
 
   fdc1772 dut(.clksys(clk), .clkcpu(clk), .clk8m_en(en),
-    .floppy_drive(floppy_drive), .floppy_side(1'b1), .floppy_reset(floppy_reset),
+    .floppy_drive(floppy_drive), .floppy_side(floppy_side), .floppy_reset(floppy_reset),
     .floppy_step(step), .floppy_motor(1'b1), .floppy_ready(ready),
     .irq(irq), .drq(drq), .cpu_addr(cpu_addr), .cpu_sel(cpu_sel), .cpu_rw(cpu_rw),
     .cpu_din(cpu_din), .cpu_dout(cpu_dout),
@@ -114,6 +115,7 @@ module tb;
     begin if (cond) $display("   ok   %0s", msg); else begin $display("   FAIL %0s", msg); errors = errors + 1; end end
   endtask
 
+  integer sdr0, sdw0;
   integer i, drqs_after; reg ok; reg [7:0] exp;
   initial begin
     mode = 0; skip_at = -1;
@@ -180,6 +182,37 @@ module tb;
     $display("G: LED goes out after the motor times out");
     us(2500000);
     check(!led, "drive LED off after 10 idle revolutions");
+
+    // Side 1 of a single-sided image must fail without touching the card: it used to
+    // fall on the next track of side 0, and a write corrupted it.
+    $display("H: side 1 of a single-sided image (DFS drive 2)");
+    floppy_side = 0; sdr0 = sdreads; sdw0 = sdwrites;
+    mode = 3; wr(2, 8'h00); command(8'h80, 0);
+    $display("   read: bytes=%0d time=%0.0f ms status=%02x", nreads, (t1-t0)/1e6, done_st);
+    check(done_st[4] && !st[0] && nreads == 0, "read sector: record not found, no data");
+    mode = 0; command(8'hA0, 0);
+    $display("   write: bytes=%0d time=%0.0f ms status=%02x", nbytes, (t1-t0)/1e6, done_st);
+    check(done_st[4] && !st[0] && nbytes == 0, "write sector: record not found, no data");
+    mode = 3; command(8'hC0, 0);
+    check(done_st[4] && !st[0] && nreads == 0, "read address: record not found, no data");
+    check(sdreads == sdr0 && sdwrites == sdw0, "SD card not accessed");
+
+    $display("I: side 0 of the same image still reads and writes");
+    floppy_side = 1;
+    mode = 3; command(8'h80, 0);
+    check(nreads == 256 && (done_st & 8'h5C) == 0 && sd_lba == 0, "read sector ok (LBA 0)");
+    mode = 0; command(8'hA0, 0);
+    check(nbytes == 256 && (done_st & 8'h5C) == 0 && sdwrites == sdw0 + 1, "write sector ok");
+
+    $display("J: side 1 of a double-sided image");
+    img_size = 409600; img_mounted = 2'b01; repeat (4) @(posedge clk); img_mounted = 0;
+    floppy_side = 0; sdw0 = sdwrites;
+    mode = 3; command(8'h80, 0);
+    check(nreads == 256 && (done_st & 8'h5C) == 0 && sd_lba == 5, "read sector ok (LBA 5)");
+    mode = 0; command(8'hA0, 0);
+    check(nbytes == 256 && (done_st & 8'h5C) == 0 && sdwrites == sdw0 + 1, "write sector ok");
+    mode = 3; command(8'hC0, 0);
+    check(nreads == 6 && !done_st[4], "read address ok");
 
     $display("sd reads=%0d writes=%0d", sdreads, sdwrites);
     if (errors) $display("*** %0d FAILURES ***", errors); else $display("ALL PASSED");

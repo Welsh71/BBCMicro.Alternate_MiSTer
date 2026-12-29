@@ -327,7 +327,14 @@ ram_clear ram_clear
 	.addr(ram_clr_addr)
 );
 
-wire reset = RESET | status[0] | status[39] | ram_clr_busy | buttons[1] | (status[AUTO_START_OPT] & img_mounted);
+// Autostart: reset (so the machine boots the disc) when an image is mounted in the MMFS
+// slot (0) or DFS drive 0 (1). Not for drive 1, which is never booted from, nor when a
+// disc image is ejected (size 0). Registered: img_size is a wide OR.
+reg  autostart_reset = 0;
+always @(posedge clk_sys)
+	autostart_reset <= status[AUTO_START_OPT] & (img_mounted[0] | (img_mounted[1] & |img_size));
+
+wire reset = RESET | status[0] | status[39] | ram_clr_busy | buttons[1] | autostart_reset;
 
 ////////////////  MEMORY  /////////////////////////
 
@@ -622,8 +629,8 @@ bbc_micro_core BBCMicro(
 	.joystick1_y(    status[11] ? {joyb_y,joyb_y[7:4]} : {joya_y,joya_y[7:4]}),
 	.joystick1_fire( status[11] ? ~joy2[4] : ~af),
 
-	.joystick2_x(   ~status[11] ? {joya_x,joya_x[7:4]} : {joyb_x,joyb_x[7:4]}),
-	.joystick2_y(   ~status[11] ? {joya_y,joya_y[7:4]} : {joyb_y,joyb_y[7:4]}),
+	.joystick2_x(    status[11] ? {joya_x,joya_x[7:4]} : {joyb_x,joyb_x[7:4]}),
+	.joystick2_y(    status[11] ? {joya_y,joya_y[7:4]} : {joyb_y,joyb_y[7:4]}),
 	.joystick2_fire(~status[11] ? ~joy2[4] : ~af),
 	
 	.avr_reset(reset),

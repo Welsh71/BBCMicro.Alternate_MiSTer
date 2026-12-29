@@ -342,6 +342,11 @@ wire       fd_writeprot   = fd_any ? img_wp[fdn]          : 1'b1;
 wire       fd_doubleside  = fdn_doubleside[fdn];
 wire [4:0] fd_spt         = fdn_spt[fdn];
 
+// MiSTer: side 1 (DFS drives 2/3) selected on a single-sided BBC image. There is nothing
+// there to read or write: without this check sd_lba falls on the next track of side 0,
+// so a write corrupted it. Reported as record not found, as i8271.v does.
+wire       fd_no_side     = (IMG_TYPE == IMG_BBC) && !floppy_side && !fd_doubleside;
+
 assign floppy_ready = fd_ready && fd_present;
 assign drive_led    = motor_on && fd_any;
 assign disk_info    = { fd_any, drive_led, busy, fdn[0], floppy_side, cmd[7:4], fd_track, sector };
@@ -591,7 +596,7 @@ always @(posedge clkcpu) begin
 					// read sector
 				end else begin
 					if(cmd[7:5] == 3'b100) begin
-						if ((sector - sector_base) >= fd_spt) begin
+						if (fd_no_side || (sector - sector_base) >= fd_spt) begin
 							// wait 5 rotations (1 sec) before setting RNF
 							sector_not_found <= 1'b1;
 							delay_cnt <= 24'd1000 * CLK_EN;
@@ -629,7 +634,7 @@ always @(posedge clkcpu) begin
 
 					// write sector
 					if(cmd[7:5] == 3'b101) begin
-						if ((sector - sector_base) >= fd_spt) begin
+						if (fd_no_side || (sector - sector_base) >= fd_spt) begin
 							// wait 5 rotations (1 sec) before setting RNF
 							sector_not_found <= 1'b1;
 							delay_cnt <= 24'd1000 * CLK_EN;
@@ -710,13 +715,23 @@ always @(posedge clkcpu) begin
 
 					// read address
 					if(cmd[7:4] == 4'b1100) begin
-						// we are busy until the next setor header passes under the head
-						if(fd_ready && fd_sector_hdr)
-							data_transfer_start <= 1'b1;
-
-						if(data_transfer_done) begin
+						if(sector_not_found) begin
 							busy <= 1'b0;
 							irq_set <= 1'b1; // emit irq when command done
+							RNF <= 1'b1;
+						end else if(fd_no_side) begin
+							// no headers on a missing side: RNF after 5 rotations
+							sector_not_found <= 1'b1;
+							delay_cnt <= 24'd1000 * CLK_EN;
+						end else begin
+							// we are busy until the next setor header passes under the head
+							if(fd_ready && fd_sector_hdr)
+								data_transfer_start <= 1'b1;
+
+							if(data_transfer_done) begin
+								busy <= 1'b0;
+								irq_set <= 1'b1; // emit irq when command done
+							end
 						end
 					end
 				end

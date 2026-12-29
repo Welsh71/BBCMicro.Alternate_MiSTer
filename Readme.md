@@ -245,7 +245,7 @@ As it was back in the day, interlaced video will judder a little on some display
 - Sound mixing between the Music 5000 output and the BBC sound isn't good. Don't play both at once.
 - Master 128 does not save its CMOS settings, though some important values can be configured via F12 OSD
 - The "VideoNuLA" (a modern upgrade to the original VideoULA) is not supported.
-- Selecting Drives 2 and 3 in DFS creates some odd results.
+- Drives 2 and 3 in DFS are the second sides of the discs in drives 0 and 1, as on a real BBC Micro, so they only work with double-sided (`.dsd`) images. On a single-sided `.ssd` they give a disc error.
 - Saving to tape (`*SAVE` with `*TAPE`) is not supported yet.
 - The ICE version has not been rebuilt on the new framework; only the 2022 ICE builds in `releases/` are available.
 - MiSTer's gamma correction setting has no effect on this core. It was removed to free block RAM for DFS 1.20; with the Beeb's 8 colours it made almost no visible difference.

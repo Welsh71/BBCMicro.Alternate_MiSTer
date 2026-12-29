@@ -43,7 +43,7 @@ module rtc_chip
 	input     [64:0] RTC
 );
 
-parameter [26:0] cycles_in_second = 32000000;
+parameter [26:0] cycles_in_second = 48000000; // clk is clock_48 (rtc.vhd)
 
 //------------------------------------------------------------------------------ io rd
 
