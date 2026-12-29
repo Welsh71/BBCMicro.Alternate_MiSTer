@@ -27,9 +27,10 @@ Notes for Claude Code working in this repository. Read this before changing anyt
   default, timing fixes). Keep it equal to the latest release so its Readme matches the
   released `.rbf`.
 - Unreleased work stacks on branches and is released together, because Paul doesn't want to
-  push too many releases on users. No unreleased branches at the moment: `swram-clear`,
-  `alt-config-names` and `m7-576i-field` are all released. Start the next batch on a new branch
-  from `main`, then branch further work from the newest unreleased branch, not from `main`.
+  push too many releases on users. Unreleased: `fdc-joystick-rtc-fixes` (from `main`, 29 Dec
+  2026: 1770 side 1 on single-sided images, joystick 2, Autostart for DFS drive 0, RTC rate;
+  not yet tested on hardware). Branch further work from the newest unreleased branch, not from
+  `main`.
 - Background on `m7-576i-field`: Mode 7 with *M7 Analogue Video* = 576i looked jagged on HDMI
   because `VGA_F1` had the wrong field polarity after the hoglet67 6845 port; now `VGA_F1`
   follows `odd_field`. Tested on hardware (HDMI) 5 Nov 2026: smooth, same as 576p.

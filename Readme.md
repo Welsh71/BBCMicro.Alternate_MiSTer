@@ -20,6 +20,10 @@ This continues [sharpie7/BeebFpga_MiSTer](https://github.com/sharpie7/BeebFpga_M
 - **Starts in Mode 7** by default, as a real BBC Micro does. *Default video mode* in the OSD lists 7 first; any other mode can still be chosen.
 - **Mode 7 at 576i looks right on HDMI again**: with *M7 Analogue Video* set to `576i`, teletext text looked jagged on HDMI because the two interlaced fields were shown in the wrong order. It now looks the same as `576p`.
 - **Automatic updates**: add this core's database to `downloader.ini` and `update` / `update_all` install and update it for you (see *Installing and Using*).
+- **Drives 2 and 3 no longer damage single-sided discs** on the 1770 (Master 128, or Model B with DFS 1770). Saving to them with an `.ssd` image overwrote files on drive 0 or 1; it now gives a disc error, as the 8271 does.
+- **Second analogue joystick fixed**: its X and Y used to copy the first joystick.
+- **Autostart works with `.ssd` and `.dsd` discs**: with *Autostart* set to Yes, loading a disc in drive 0 resets the machine and boots it. Before, only the MMFS image did.
+- **Master 128 clock keeps correct time**: it used to run 1.5 times too fast.
 - Timing-closure work across the design for a more reliable 96 MHz build.
 
 This core supports the original features of the MiSTer core:
