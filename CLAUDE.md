@@ -22,15 +22,14 @@ Notes for Claude Code working in this repository. Read this before changing anyt
 
 ## Branches and releases
 
-- `main` = the released code (currently v20261105: Mode 7 576i HDMI field-order fix, CRT note,
-  update database; v20261104 before it: RAM clear, core name `BBCMicro.Alternate`, Mode 7
+- `main` = the released code (currently v20261229: disc, sound pitch, 65C02 timing, Tube and
+  clock fixes from a full review; v20261105 before it: Mode 7 576i HDMI field-order fix, CRT
+  note, update database; v20261104 before it: RAM clear, core name `BBCMicro.Alternate`, Mode 7
   default, timing fixes). Keep it equal to the latest release so its Readme matches the
   released `.rbf`.
 - Unreleased work stacks on branches and is released together, because Paul doesn't want to
-  push too many releases on users. Unreleased: `fdc-joystick-rtc-fixes` (from `main`, 29 Dec
-  2026: 1770 side 1 on single-sided images, joystick 2, Autostart for DFS drive 0, RTC rate;
-  not yet tested on hardware). Branch further work from the newest unreleased branch, not from
-  `main`.
+  push too many releases on users. Unreleased: none.
+  Branch further work from the newest unreleased branch if there is one, else from `main`.
 - Background on `m7-576i-field`: Mode 7 with *M7 Analogue Video* = 576i looked jagged on HDMI
   because `VGA_F1` had the wrong field polarity after the hoglet67 6845 port; now `VGA_F1`
   follows `odd_field`. Tested on hardware (HDMI) 5 Nov 2026: smooth, same as 576p.
